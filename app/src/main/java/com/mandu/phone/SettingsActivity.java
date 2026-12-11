@@ -87,7 +87,7 @@ public class SettingsActivity extends Activity {
         g2.addView(Ui.divider(this, 56));
         g2.addView(row("list", "Display options", displaySummary(), v -> editDisplay()));
         g2.addView(Ui.divider(this, 56));
-        g2.addView(row("phone", "Call aane par", incomingSummary(), v -> editIncoming()));
+        g2.addView(row("phone", "Call aane par", incomingSummary(), v -> incomingNote()));
         g2.addView(Ui.divider(this, 56));
         g2.addView(row("in", "Incoming call gesture", "System dialer chahiye - swipe gesture system ka hissa hai", v -> needsSystem("Incoming call gesture")));
         g2.addView(Ui.divider(this, 56));
@@ -161,14 +161,15 @@ public class SettingsActivity extends Activity {
     }
 
     private String incomingSummary() {
-        boolean banner = p.getInt("incomingUi", 0) == 1;
-        boolean blocked = fullScreenBlocked();
-        if (banner) {
-            return "Sirf notification - upar banner, Answer aur Decline ke saath";
-        }
-        return blocked
-                ? "Full screen - par Android ne full-screen intent band kar diya hai, isliye banner dikhega"
-                : "Full screen - call aane par call screen khud khulti hai";
+        return "Sirf notification - upar banner, Answer aur Decline ke saath. Screen khud kabhi nahi khulti.";
+    }
+
+    private void incomingNote() {
+        new AlertDialog.Builder(this)
+                .setTitle("Call aane par")
+                .setMessage("Incoming call hamesha upar banner ki tarah aayegi - Answer aur Decline banner me hi rehte hain. App khud koi full-screen screen nahi kholti.")
+                .setPositiveButton("Theek hai", null)
+                .show();
     }
 
     private boolean fullScreenBlocked() {
