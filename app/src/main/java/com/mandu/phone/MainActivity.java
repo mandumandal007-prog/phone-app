@@ -80,6 +80,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (showCrashReport()) {
+            return;
+        }
         try {
             Ui.applyTheme(this);
         } catch (Throwable ignored) {
@@ -640,6 +643,49 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- bottom bar ----------------
+
+    private boolean showCrashReport() {
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), PhoneApp.CRASH_FILE);
+            if (!f.exists() || f.length() == 0) {
+                return false;
+            }
+            byte[] buf = new byte[(int) f.length()];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            in.read(buf);
+            in.close();
+            final String text = new String(buf, "UTF-8");
+            ScrollView sc = new ScrollView(this);
+            sc.setBackgroundColor(Ui.BG);
+            LinearLayout col = Ui.v(this);
+            col.setPadding(Ui.dp(this, 16), Ui.dp(this, 36), Ui.dp(this, 16), Ui.dp(this, 24));
+            col.addView(Ui.text(this, "Pichhli baar app yahan ruki thi", 18f, Ui.TEXT, true));
+            TextView body = Ui.text(this, text, 10.5f, Ui.MUTED, false);
+            body.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+            col.addView(body);
+            TextView share = Ui.text(this, "Copy / share", 14f, Ui.INK, true);
+            share.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            share.setOnClickListener(v -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "Share crash"));
+            });
+            col.addView(share);
+            TextView clear = Ui.text(this, "Clear aur aage badho", 14f, Ui.INK, true);
+            clear.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            clear.setOnClickListener(v -> {
+                new java.io.File(getFilesDir(), PhoneApp.CRASH_FILE).delete();
+                recreate();
+            });
+            col.addView(clear);
+            sc.addView(col);
+            setContentView(sc);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     private void showStartupError(Throwable t) {
         try {
