@@ -491,6 +491,7 @@ public class InCallActivity extends Activity {
         } else {
             card.addView(sheetRow("addcall", "Add call", v -> openKeypad()));
             card.addView(sheetRow("record", "Record", v -> recordingNote()));
+            card.addView(sheetRow("video", "Video call", v -> videoNote()));
             card.addView(sheetRow("hold", "Hold", v -> DialerInCallService.setHold(true)));
         }
 
@@ -563,16 +564,42 @@ public class InCallActivity extends Activity {
     }
 
     private void openKeypad() {
-        try {
-            Intent i = new Intent(this, DialerActivity.class);
-            i.setAction(Intent.ACTION_DIAL);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Throwable t) {
-            Toast.makeText(this, "Keypad nahi khul paya", Toast.LENGTH_SHORT).show();
-        }
         sheetOpen = false;
-        moveTaskToBack(true);
+        final AlertDialog[] holder = new AlertDialog[1];
+        LinearLayout box = Ui.v(this);
+        box.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        String[][] keys = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"*", "0", "#"}};
+        for (String[] rowKeys : keys) {
+            LinearLayout row = Ui.h(this);
+            for (final String k : rowKeys) {
+                TextView b = Ui.text(this, k, 22f, Ui.TEXT, true);
+                b.setGravity(Gravity.CENTER);
+                b.setBackground(Ui.round(this, Ui.SURFACE_ALT, 14));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f);
+                lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+                row.addView(b, lp);
+                b.setOnClickListener(v -> DialerInCallService.playDtmf(k.charAt(0)));
+            }
+            box.addView(row);
+        }
+        holder[0] = new AlertDialog.Builder(this)
+                .setTitle("Keypad")
+                .setView(box)
+                .setNegativeButton("Band karo", null)
+                .create();
+        holder[0].setOnDismissListener(d -> DialerInCallService.stopDtmf());
+        holder[0].show();
+        render();
+    }
+
+    private void videoNote() {
+        sheetOpen = false;
+        render();
+        new AlertDialog.Builder(this)
+                .setTitle("Video call")
+                .setMessage("VoLTE voice call me video add nahi ho sakta, aur koi dialer ye nahi kar sakta. Video ke liye alag app chahiye, isliye ye control band hai.")
+                .setPositiveButton("Theek hai", null)
+                .show();
     }
 
     private void recordingNote() {
