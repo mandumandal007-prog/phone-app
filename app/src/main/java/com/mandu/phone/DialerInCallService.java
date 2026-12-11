@@ -352,6 +352,39 @@ public class DialerInCallService extends InCallService {
         return PendingIntent.getActivity(this, code, i, flags());
     }
 
+    public static boolean isHeld() {
+        try {
+            Call c = current();
+            return c != null && c.getDetails().getState() == Call.STATE_HOLDING;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void playDtmf(char c) {
+        try {
+            DialerInCallService s = instance;
+            if (s != null) {
+                java.lang.reflect.Method m = android.telecom.InCallService.class
+                        .getMethod("playDtmfTone", char.class);
+                m.invoke(s, c);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void stopDtmf() {
+        try {
+            DialerInCallService s = instance;
+            if (s != null) {
+                java.lang.reflect.Method m = android.telecom.InCallService.class
+                        .getMethod("stopDtmfTone");
+                m.invoke(s);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static int flags() {
         return PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
     }
