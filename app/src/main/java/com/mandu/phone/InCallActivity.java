@@ -76,6 +76,10 @@ public class InCallActivity extends Activity {
         } else if ("end".equals(act)) {
             DialerInCallService.endCall();
             finish();
+        } else if ("mute".equals(act)) {
+            DialerInCallService.toggleMute();
+        } else if ("speaker".equals(act)) {
+            DialerInCallService.toggleSpeaker();
             return;
         }
         render();
@@ -98,6 +102,10 @@ public class InCallActivity extends Activity {
         } else if ("end".equals(act)) {
             DialerInCallService.endCall();
             finish();
+        } else if ("mute".equals(act)) {
+            DialerInCallService.toggleMute();
+        } else if ("speaker".equals(act)) {
+            DialerInCallService.toggleSpeaker();
         }
         render();
     }
