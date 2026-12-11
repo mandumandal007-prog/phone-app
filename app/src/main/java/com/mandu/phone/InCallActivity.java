@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -36,6 +37,9 @@ public class InCallActivity extends Activity {
     private TextView timerView = null;
     private boolean sheetOpen = false;
     private boolean askedName = false;
+    private View pulseRing = null;
+    private TextView loopLine = null;
+    private android.animation.ObjectAnimator pulseAnim = null;
 
     public static void poke() {
         final InCallActivity a = live;
@@ -227,13 +231,19 @@ public class InCallActivity extends Activity {
                 + "|" + conference() + "|" + name(num);
         if (newSig.equals(sig) && timerView != null) {
             timerView.setText(holding ? "On hold" : duration());
+            syncLoop();
             return;
         }
         sig = newSig;
         build(ringing, holding, num);
+        syncLoop();
     }
 
     private void build(boolean ringing, boolean holding, String num) {
+        if (pulseAnim != null) {
+            pulseAnim.cancel();
+            pulseAnim = null;
+        }
         root.removeAllViews();
         String who = name(num);
 
@@ -285,7 +295,19 @@ public class InCallActivity extends Activity {
             mid.addView(conf);
             mid.addView(Ui.spacer(this, 8));
         }
-        mid.addView(Ui.avatar(this, who, 104));
+        FrameLayout hero = new FrameLayout(this);
+        pulseRing = new View(this);
+        GradientDrawable ringBg = new GradientDrawable();
+        ringBg.setShape(GradientDrawable.OVAL);
+        ringBg.setColor(0x00000000);
+        ringBg.setStroke(Ui.dp(this, 1.6f), Ui.INK);
+        pulseRing.setBackground(ringBg);
+        pulseRing.setAlpha(0f);
+        int ps = Ui.dp(this, 128);
+        hero.addView(pulseRing, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
+        hero.addView(Ui.avatar(this, who, 104),
+                new FrameLayout.LayoutParams(Ui.dp(this, 104), Ui.dp(this, 104), Gravity.CENTER));
+        mid.addView(hero);
         mid.addView(Ui.spacer(this, 20));
         TextView nameT = Ui.text(this, who, 30f, Ui.TEXT, false);
         nameT.setGravity(Gravity.CENTER);
@@ -300,6 +322,10 @@ public class InCallActivity extends Activity {
         timerView = Ui.text(this, holding ? "On hold" : (ringing ? "" : duration()), 15f, Ui.MUTED, false);
         timerView.setGravity(Gravity.CENTER);
         mid.addView(timerView);
+        loopLine = Ui.text(this, "", 12.5f, Ui.MUTED, false);
+        loopLine.setGravity(Gravity.CENTER);
+        loopLine.setPadding(0, Ui.dp(this, 6), 0, 0);
+        mid.addView(loopLine);
         if (conference()) {
             TextView manage = Ui.text(this, "Manage", 14f, 0xFF2F5FA8, true);
             manage.setPadding(0, Ui.dp(this, 14), 0, 0);
@@ -450,6 +476,38 @@ public class InCallActivity extends Activity {
         r.addView(t);
         r.setOnClickListener(click);
         return r;
+    }
+
+    private void syncLoop() {
+        boolean running = false;
+        String line = null;
+        try {
+            running = CallLoopService.isRunning();
+            line = CallLoopService.cardStatus();
+        } catch (Throwable ignored) {
+        }
+        if (loopLine != null) {
+            loopLine.setText(running ? (line == null || line.isEmpty() ? "Loop chalu hai" : line) : "");
+        }
+        if (pulseRing == null) {
+            return;
+        }
+        if (running && pulseAnim == null) {
+            pulseRing.setAlpha(0.45f);
+            pulseAnim = android.animation.ObjectAnimator.ofPropertyValuesHolder(pulseRing,
+                    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.35f),
+                    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.35f),
+                    android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.45f, 0f));
+            pulseAnim.setDuration(1800);
+            pulseAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            pulseAnim.start();
+        } else if (!running && pulseAnim != null) {
+            pulseAnim.cancel();
+            pulseAnim = null;
+            pulseRing.setAlpha(0f);
+            pulseRing.setScaleX(1f);
+            pulseRing.setScaleY(1f);
+        }
     }
 
     private void openKeypad() {
