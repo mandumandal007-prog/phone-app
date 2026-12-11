@@ -1,11 +1,15 @@
 package com.mandu.phone;
 
 import android.app.Activity;
+import android.app.role.RoleManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import android.telecom.TelecomManager;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -28,6 +32,8 @@ public class CallLoopActivity extends Activity {
     private EditText cutBox;
     private TextView status;
     private TextView toggle;
+    private TextView roleStatus;
+    private TextView roleBtn;
     private TextView modeA;
     private TextView modeB;
     private int timerMode = 2;
@@ -42,6 +48,14 @@ public class CallLoopActivity extends Activity {
                 status.setTextColor(run ? Ui.OK : Ui.MUTED);
                 toggle.setText(run ? "STOP" : "START");
                 toggle.setBackground(Ui.round(CallLoopActivity.this, run ? Ui.END_RED : Ui.DARK, 26));
+                boolean def = isDefaultDialer();
+                if (roleStatus != null) {
+                    roleStatus.setText(def ? "Default dialer: set" : "Default dialer set nahi hai");
+                    roleStatus.setTextColor(def ? Ui.OK : Ui.MUTED);
+                }
+                if (roleBtn != null) {
+                    roleBtn.setText(def ? "Default dialer hai" : "Set as default dialer");
+                }
             }
             h.postDelayed(this, 800);
         }
@@ -96,6 +110,19 @@ public class CallLoopActivity extends Activity {
         toggle.setLayoutParams(tlp);
         toggle.setOnClickListener(v -> startStop());
         bar.addView(toggle);
+
+        LinearLayout roleRow = Ui.h(this);
+        roleRow.setGravity(Gravity.CENTER_VERTICAL);
+        roleRow.setPadding(0, Ui.dp(this, 10), 0, 0);
+        roleStatus = Ui.text(this, "Default dialer set nahi hai", 12.5f, Ui.MUTED, false);
+        roleRow.addView(roleStatus, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        roleBtn = Ui.text(this, "Set as default dialer", 13f, Ui.INK, true);
+        roleBtn.setBackground(Ui.round(this, Ui.SOFT, 16));
+        roleBtn.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
+        roleBtn.setOnClickListener(v -> askDialer());
+        roleRow.addView(roleBtn);
+        bar.addView(roleRow);
+
         root.addView(bar);
 
         TextView note = Ui.text(this, "Number par baar baar call - jab tak tum STOP na dabao. Ye feature app me alag se joda gaya hai.", 13.5f, Ui.MUTED, false);
@@ -155,6 +182,40 @@ public class CallLoopActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         renderModes();
+    }
+
+    private boolean isDefaultDialer() {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                RoleManager rm = getSystemService(RoleManager.class);
+                return rm != null && rm.isRoleHeld(RoleManager.ROLE_DIALER);
+            }
+            String d = Settings.Secure.getString(getContentResolver(), "dialer_default_application");
+            return getPackageName().equals(d);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void askDialer() {
+        try {
+            if (isDefaultDialer()) {
+                startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                RoleManager rm = getSystemService(RoleManager.class);
+                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_DIALER)) {
+                    startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER), 41);
+                    return;
+                }
+            }
+            Intent i = new Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER);
+            i.putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, getPackageName());
+            startActivity(i);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Default dialer set nahi ho paya", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void renderModes() {
