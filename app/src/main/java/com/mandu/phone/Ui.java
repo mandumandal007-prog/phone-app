@@ -18,21 +18,66 @@ import android.widget.TextView;
 /** Design tokens + small view helpers for the clean light "Phone" look. */
 public final class Ui {
 
-    public static final int BG = 0xFFF1EFF7;
-    public static final int SURFACE = 0xFFFFFFFF;
-    public static final int SURFACE_ALT = 0xFFE9E7F1;
-    public static final int TEXT = 0xFF1B1B1F;
-    public static final int MUTED = 0xFF5B6172;
-    public static final int STROKE = 0xFFE3E1EC;
-    public static final int SOFT = 0xFFD6E3FA;
-    public static final int INK = 0xFF1B3B6F;
-    public static final int DANGER = 0xFFC5221F;
-    public static final int END_RED = 0xFFD32F2F;
-    public static final int DARK = 0xFF0B1B2B;
-    public static final int OK = 0xFF1E8E3E;
-    public static final int STRIP = 0xFF3C3C3C;
+    public static int BG = 0xFFF1EFF7;
+    public static int SURFACE = 0xFFFFFFFF;
+    public static int SURFACE_ALT = 0xFFE9E7F1;
+    public static int TEXT = 0xFF1B1B1F;
+    public static int MUTED = 0xFF5B6172;
+    public static int STROKE = 0xFFE3E1EC;
+    public static int SOFT = 0xFFD6E3FA;
+    public static int INK = 0xFF1B3B6F;
+    public static int DANGER = 0xFFC5221F;
+    public static int END_RED = 0xFFD32F2F;
+    public static int DARK = 0xFF0B1B2B;
+    public static int OK = 0xFF1E8E3E;
+    public static int STRIP = 0xFF3C3C3C;
 
     private Ui() {}
+
+    public static final int MODE_SYSTEM = 0;
+    public static final int MODE_DARK = 1;
+    public static final int MODE_LIGHT = 2;
+
+    /** Reads the saved theme and switches the palette before any view is built. */
+    public static void applyTheme(Context c) {
+        int mode = c.getSharedPreferences("loop", Context.MODE_PRIVATE).getInt("theme", MODE_SYSTEM);
+        boolean dark = mode == MODE_DARK;
+        if (mode == MODE_SYSTEM) {
+            int night = c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            dark = night == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        }
+        if (dark) {
+            BG = 0xFF0E1116;
+            SURFACE = 0xFF181C23;
+            SURFACE_ALT = 0xFF232833;
+            TEXT = 0xFFECEEF2;
+            MUTED = 0xFF9AA3B2;
+            STROKE = 0xFF2C333F;
+            SOFT = 0xFF1E3355;
+            INK = 0xFFA8C8FF;
+            DANGER = 0xFFFF6B6B;
+            DARK = 0xFF24304A;
+            OK = 0xFF3DD68C;
+            STRIP = 0xFF2A2F38;
+        } else {
+            BG = 0xFFF1EFF7;
+            SURFACE = 0xFFFFFFFF;
+            SURFACE_ALT = 0xFFE9E7F1;
+            TEXT = 0xFF1B1B1F;
+            MUTED = 0xFF5B6172;
+            STROKE = 0xFFE3E1EC;
+            SOFT = 0xFFD6E3FA;
+            INK = 0xFF1B3B6F;
+            DANGER = 0xFFC5221F;
+            DARK = 0xFF0B1B2B;
+            OK = 0xFF1E8E3E;
+            STRIP = 0xFF3C3C3C;
+        }
+    }
+
+    public static int themeMode(Context c) {
+        return c.getSharedPreferences("loop", Context.MODE_PRIVATE).getInt("theme", MODE_SYSTEM);
+    }
 
     public static int dp(Context c, float v) {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
