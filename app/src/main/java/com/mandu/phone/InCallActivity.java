@@ -423,16 +423,24 @@ public class InCallActivity extends Activity {
             labs.addView(al, new LinearLayout.LayoutParams(Ui.dp(this, 72), ViewGroup.LayoutParams.WRAP_CONTENT));
             col.addView(labs);
         } else {
-            LinearLayout ctl = Ui.h(this);
-            ctl.setGravity(Gravity.CENTER);
-            ctl.addView(ctl("keypad", "Keypad", "grid", false, v -> openKeypad()));
-            ctl.addView(ctl("mic", "Mute", "mic", DialerInCallService.isMuted(), v -> DialerInCallService.toggleMute()));
-            ctl.addView(ctl("speaker", "Speaker", "speaker", DialerInCallService.isSpeaker(), v -> DialerInCallService.toggleSpeaker()));
-            ctl.addView(ctl("more", "More", "more", sheetOpen, v -> {
-                sheetOpen = !sheetOpen;
-                render();
-            }));
-            col.addView(ctl);
+            LinearLayout row1 = Ui.h(this);
+            row1.setGravity(Gravity.CENTER);
+            row1.addView(ctl("mic", "Mute", "mic", DialerInCallService.isMuted(),
+                    v -> DialerInCallService.toggleMute()));
+            row1.addView(ctl("speaker", "Speaker", "speaker", DialerInCallService.isSpeaker(),
+                    v -> DialerInCallService.toggleSpeaker()));
+            row1.addView(ctl("keypad", "Keypad", "grid", false, v -> openKeypad()));
+            row1.addView(ctl("hold", "Hold", "hold", DialerInCallService.isHeld(),
+                    v -> DialerInCallService.setHold(!DialerInCallService.isHeld())));
+            col.addView(row1);
+
+            LinearLayout row2 = Ui.h(this);
+            row2.setGravity(Gravity.CENTER);
+            row2.addView(ctl("rec", "Recording", "record", false, v -> recordingNote()));
+            row2.addView(ctl("vid", "Video", "video", false, v -> videoNote()));
+            row2.addView(ctl("add", "Add call", "addcall", false, v -> addCall()));
+            row2.addView(ctl("more", "More", "dots", false, v -> callInfo()));
+            col.addView(row2);
             col.addView(Ui.spacer(this, 16));
             FrameLayout end = Ui.circleButton(this, "end", 64, Ui.END_RED, 0xFFFFFFFF, 28);
             end.setOnClickListener(v -> {
@@ -598,6 +606,28 @@ public class InCallActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Video call")
                 .setMessage("VoLTE voice call me video add nahi ho sakta, aur koi dialer ye nahi kar sakta. Video ke liye alag app chahiye, isliye ye control band hai.")
+                .setPositiveButton("Theek hai", null)
+                .show();
+    }
+
+    private void addCall() {
+        new AlertDialog.Builder(this)
+                .setTitle("Add call")
+                .setMessage("Keypad khulta hai - wahan se doosra number dial karo, pehli call apne aap hold par chali jayegi.")
+                .setPositiveButton("Keypad kholo", (d, w) -> {
+                    try {
+                        startActivity(new Intent(this, DialerActivity.class));
+                    } catch (Throwable ignored) {
+                    }
+                })
+                .setNegativeButton("Rehne do", null)
+                .show();
+    }
+
+    private void callInfo() {
+        new AlertDialog.Builder(this)
+                .setTitle("Call info")
+                .setMessage("Sab controls screen par hi hain. Conference ke liye doosri call jodo, phir Manage dikhega.")
                 .setPositiveButton("Theek hai", null)
                 .show();
     }
