@@ -1,0 +1,496 @@
+package com.mandu.phone;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.ContactsContract;
+import android.telecom.Call;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** In-call screen: light surface, big avatar, round controls, dark More sheet. */
+public class InCallActivity extends Activity {
+
+    private static InCallActivity live = null;
+    private static final Map<String, String> NAME_CACHE = new HashMap<String, String>();
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private FrameLayout root;
+    private String sig = "";
+    private TextView timerView = null;
+    private boolean sheetOpen = false;
+    private boolean askedName = false;
+
+    public static void poke() {
+        final InCallActivity a = live;
+        if (a == null) {
+            return;
+        }
+        a.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                a.render();
+            }
+        });
+    }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Window w = getWindow();
+        w.setStatusBarColor(Ui.BG);
+        w.setNavigationBarColor(Ui.BG);
+        w.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.BG);
+        setContentView(root);
+        String act = getIntent() == null ? null : getIntent().getStringExtra("act");
+        if ("answer".equals(act)) {
+            DialerInCallService.answerCall();
+        } else if ("decline".equals(act)) {
+            DialerInCallService.declineCall();
+            finish();
+            return;
+        } else if ("end".equals(act)) {
+            DialerInCallService.endCall();
+            finish();
+            return;
+        }
+        render();
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                render();
+                h.postDelayed(this, 500);
+            }
+        }, 500);
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String act = i == null ? null : i.getStringExtra("act");
+        if ("answer".equals(act)) {
+            DialerInCallService.answerCall();
+        } else if ("decline".equals(act)) {
+            DialerInCallService.declineCall();
+            finish();
+        } else if ("end".equals(act)) {
+            DialerInCallService.endCall();
+            finish();
+        }
+        render();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        live = this;
+        render();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (live == this) {
+            live = null;
+        }
+    }
+
+    @Override protected void onDestroy() {
+        h.removeCallbacksAndMessages(null);
+        if (live == this) {
+            live = null;
+        }
+        super.onDestroy();
+    }
+
+    // ---------------- state ----------------
+
+    private Call call() { return DialerInCallService.current(); }
+
+    private int state() {
+        try {
+            Call c = call();
+            return c == null ? -1 : c.getDetails().getState();
+        } catch (Throwable t) { return -1; }
+    }
+
+    private String number() {
+        try {
+            Call c = call();
+            if (c == null) return "";
+            Uri u = c.getDetails().getHandle();
+            return u == null ? "" : u.getSchemeSpecificPart();
+        } catch (Throwable t) { return ""; }
+    }
+
+    private String name(String num) {
+        if (num == null || num.isEmpty()) return "Unknown";
+        String cached = NAME_CACHE.get(num);
+        if (cached != null) return cached;
+        if (!askedName) {
+            askedName = true;
+            final String n = num;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    String found = lookup(n);
+                    NAME_CACHE.put(n, found == null ? n : found);
+                    poke();
+                }
+            }).start();
+        }
+        return num;
+    }
+
+    private String lookup(String num) {
+        Cursor c = null;
+        try {
+            Uri uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num));
+            c = getContentResolver().query(uri, new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                return c.getString(0);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return null;
+    }
+
+    private int otherCalls() {
+        try {
+            return Math.max(0, DialerInCallService.allCalls().size() - 1);
+        } catch (Throwable t) { return 0; }
+    }
+
+    private boolean conference() {
+        try {
+            Call c = call();
+            return c != null && c.getChildren() != null && !c.getChildren().isEmpty();
+        } catch (Throwable t) { return false; }
+    }
+
+    private String heldName() {
+        try {
+            List<Call> all = DialerInCallService.allCalls();
+            for (Call c : all) {
+                if (c.getDetails().getState() == Call.STATE_HOLDING) {
+                    Uri u = c.getDetails().getHandle();
+                    String n = u == null ? "" : u.getSchemeSpecificPart();
+                    return name(n);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private String duration() {
+        try {
+            Call c = call();
+            if (c == null) return "";
+            long start = c.getDetails().getConnectTimeMillis();
+            if (start <= 0) return "";
+            long s = Math.max(0, (System.currentTimeMillis() - start) / 1000);
+            return String.format("%02d:%02d", s / 60, s % 60);
+        } catch (Throwable t) { return ""; }
+    }
+
+    // ---------------- render ----------------
+
+    private void render() {
+        int st = state();
+        if (st == -1 || st == Call.STATE_DISCONNECTED || st == Call.STATE_DISCONNECTING) {
+            finish();
+            return;
+        }
+        boolean ringing = st == Call.STATE_RINGING || st == Call.STATE_SIMULATED_RINGING;
+        boolean holding = st == Call.STATE_HOLDING;
+        String num = number();
+        String newSig = st + "|" + num + "|" + DialerInCallService.isMuted() + "|"
+                + DialerInCallService.isSpeaker() + "|" + otherCalls() + "|" + sheetOpen
+                + "|" + conference() + "|" + name(num);
+        if (newSig.equals(sig) && timerView != null) {
+            timerView.setText(holding ? "On hold" : duration());
+            return;
+        }
+        sig = newSig;
+        build(ringing, holding, num);
+    }
+
+    private void build(boolean ringing, boolean holding, String num) {
+        root.removeAllViews();
+        String who = name(num);
+
+        LinearLayout col = Ui.v(this);
+        col.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 24));
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        col.setLayoutParams(clp);
+
+        // top bar
+        LinearLayout top = Ui.h(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        View down = Ui.icon(this, "chevron", 26, Ui.TEXT);
+        down.setOnClickListener(v -> moveTaskToBack(true));
+        top.addView(down);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        top.addView(Ui.spacer(this, 1), slp);
+        TextView sim = Ui.caps(this, conference() ? "CONFERENCE" : "SIM 1");
+        sim.setTextColor(Ui.MUTED);
+        top.addView(sim);
+        col.addView(top);
+
+        // held strip (this call on hold)
+        if (holding) {
+            LinearLayout strip = Ui.h(this);
+            strip.setGravity(Gravity.CENTER_VERTICAL);
+            strip.setBackground(Ui.round(this, 0xFF3C3C3C, 14));
+            strip.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+            TextView t = Ui.text(this, "On hold - tap to resume", 13f, 0xFFFFFFFF, false);
+            strip.addView(t);
+            strip.setOnClickListener(v -> DialerInCallService.setHold(false));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.dp(this, 6);
+            col.addView(strip, lp);
+        }
+
+        // middle block
+        LinearLayout mid = Ui.v(this);
+        mid.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        col.addView(mid, mlp);
+
+        mid.addView(Ui.spacer(this, 1), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        if (conference()) {
+            TextView conf = Ui.text(this, "Conference call", 13f, Ui.MUTED, true);
+            mid.addView(conf);
+            mid.addView(Ui.spacer(this, 8));
+        }
+        mid.addView(Ui.avatar(this, who, 104));
+        mid.addView(Ui.spacer(this, 20));
+        TextView nameT = Ui.text(this, who, 30f, Ui.TEXT, false);
+        nameT.setGravity(Gravity.CENTER);
+        nameT.setMaxLines(2);
+        mid.addView(nameT);
+        mid.addView(Ui.spacer(this, 6));
+        String sub = ringing ? "Incoming call" : ("Mobile" + (num.isEmpty() || num.equals(who) ? "" : " • " + num));
+        TextView subT = Ui.text(this, sub, 14.5f, Ui.MUTED, false);
+        subT.setGravity(Gravity.CENTER);
+        mid.addView(subT);
+        mid.addView(Ui.spacer(this, 10));
+        timerView = Ui.text(this, holding ? "On hold" : (ringing ? "" : duration()), 15f, Ui.MUTED, false);
+        timerView.setGravity(Gravity.CENTER);
+        mid.addView(timerView);
+        if (conference()) {
+            TextView manage = Ui.text(this, "Manage", 14f, 0xFF2F5FA8, true);
+            manage.setPadding(0, Ui.dp(this, 14), 0, 0);
+            manage.setOnClickListener(v -> showParticipants());
+            mid.addView(manage);
+        }
+        mid.addView(Ui.spacer(this, 1), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        // held other call bar
+        String held = heldName();
+        if (held != null && !holding) {
+            LinearLayout bar = Ui.h(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setBackground(Ui.roundStroke(this, Ui.SURFACE, Ui.STROKE, 1, 16));
+            bar.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+            bar.addView(Ui.avatar(this, held, 32));
+            LinearLayout txt = Ui.v(this);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = Ui.dp(this, 12);
+            txt.setLayoutParams(tlp);
+            txt.addView(Ui.text(this, held, 15f, Ui.TEXT, false));
+            txt.addView(Ui.text(this, "On hold", 12f, Ui.MUTED, false));
+            bar.addView(txt);
+            TextView swap = Ui.text(this, "Swap", 13.5f, 0xFF2F5FA8, true);
+            bar.addView(swap);
+            bar.setOnClickListener(v -> DialerInCallService.swapCalls());
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.bottomMargin = Ui.dp(this, 14);
+            col.addView(bar, blp);
+        }
+
+        // controls
+        if (ringing) {
+            LinearLayout ansRow = Ui.h(this);
+            ansRow.setGravity(Gravity.CENTER);
+            FrameLayout decline = Ui.circleButton(this, "end", 72, Ui.END_RED, 0xFFFFFFFF, 30);
+            decline.setOnClickListener(v -> {
+                DialerInCallService.declineCall();
+                finish();
+            });
+            FrameLayout answer = Ui.circleButton(this, "phone", 72, Ui.OK, 0xFFFFFFFF, 30);
+            answer.setOnClickListener(v -> DialerInCallService.answerCall());
+            ansRow.addView(decline);
+            ansRow.addView(Ui.space(this, 64));
+            ansRow.addView(answer);
+            col.addView(ansRow);
+            col.addView(Ui.spacer(this, 18));
+            LinearLayout labs = Ui.h(this);
+            labs.setGravity(Gravity.CENTER);
+            TextView dl = Ui.text(this, "Decline", 12f, Ui.MUTED, false);
+            dl.setGravity(Gravity.CENTER);
+            labs.addView(dl, new LinearLayout.LayoutParams(Ui.dp(this, 72), ViewGroup.LayoutParams.WRAP_CONTENT));
+            labs.addView(Ui.space(this, 64));
+            TextView al = Ui.text(this, "Answer", 12f, Ui.MUTED, false);
+            al.setGravity(Gravity.CENTER);
+            labs.addView(al, new LinearLayout.LayoutParams(Ui.dp(this, 72), ViewGroup.LayoutParams.WRAP_CONTENT));
+            col.addView(labs);
+        } else {
+            LinearLayout ctl = Ui.h(this);
+            ctl.setGravity(Gravity.CENTER);
+            ctl.addView(ctl("keypad", "Keypad", "grid", false, v -> openKeypad()));
+            ctl.addView(ctl("mic", "Mute", "mic", DialerInCallService.isMuted(), v -> DialerInCallService.toggleMute()));
+            ctl.addView(ctl("speaker", "Speaker", "speaker", DialerInCallService.isSpeaker(), v -> DialerInCallService.toggleSpeaker()));
+            ctl.addView(ctl("more", "More", "more", sheetOpen, v -> {
+                sheetOpen = !sheetOpen;
+                render();
+            }));
+            col.addView(ctl);
+            col.addView(Ui.spacer(this, 16));
+            FrameLayout end = Ui.circleButton(this, "end", 64, Ui.END_RED, 0xFFFFFFFF, 28);
+            end.setOnClickListener(v -> {
+                DialerInCallService.endCall();
+                finish();
+            });
+            LinearLayout endRow = Ui.h(this);
+            endRow.setGravity(Gravity.CENTER);
+            endRow.addView(end);
+            col.addView(endRow);
+        }
+
+        root.addView(col);
+
+        if (sheetOpen && !ringing) {
+            root.addView(sheet());
+        }
+    }
+
+    private View ctl(String tag, String label, String icon, boolean active, View.OnClickListener click) {
+        LinearLayout box = Ui.v(this);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        box.setLayoutParams(lp);
+        int fill = "more".equals(tag) ? Ui.DARK : (active ? Ui.SOFT : Ui.SURFACE);
+        int ink = "more".equals(tag) ? 0xFFFFFFFF : (active ? Ui.INK : Ui.TEXT);
+        FrameLayout btn = Ui.circleButton(this, icon, 62, fill, ink, 26);
+        btn.setOnClickListener(click);
+        box.addView(btn);
+        TextView t = Ui.text(this, label, 11.5f, Ui.MUTED, false);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(this, 6), 0, 0);
+        box.addView(t);
+        return box;
+    }
+
+    private View sheet() {
+        LinearLayout card = Ui.v(this);
+        card.setBackground(Ui.round(this, Ui.DARK, 26));
+        card.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), Ui.dp(this, 14));
+
+        if (otherCalls() > 0 && !conference()) {
+            card.addView(sheetRow("merge", "Merge calls", v -> {
+                if (!DialerInCallService.mergeCalls()) {
+                    Toast.makeText(this, "Merge nahi ho paya", Toast.LENGTH_SHORT).show();
+                }
+                sheetOpen = false;
+                render();
+            }));
+            card.addView(sheetRow("addcall", "Add call", v -> openKeypad()));
+            card.addView(sheetRow("swap", "Swap", v -> DialerInCallService.swapCalls()));
+        } else if (conference()) {
+            card.addView(sheetRow("addcall", "Add call", v -> openKeypad()));
+            card.addView(sheetRow("group", "Manage", v -> showParticipants()));
+            card.addView(sheetRow("hold", "Hold", v -> DialerInCallService.setHold(true)));
+        } else {
+            card.addView(sheetRow("addcall", "Add call", v -> openKeypad()));
+            card.addView(sheetRow("record", "Record", v -> recordingNote()));
+            card.addView(sheetRow("hold", "Hold", v -> DialerInCallService.setHold(true)));
+        }
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.BOTTOM;
+        lp.leftMargin = Ui.dp(this, 12);
+        lp.rightMargin = Ui.dp(this, 12);
+        lp.bottomMargin = Ui.dp(this, 150);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private View sheetRow(String icon, String label, View.OnClickListener click) {
+        LinearLayout r = Ui.h(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(Ui.dp(this, 8), Ui.dp(this, 13), Ui.dp(this, 8), Ui.dp(this, 13));
+        r.addView(Ui.icon(this, icon, 24, 0xFFFFFFFF));
+        TextView t = Ui.text(this, label, 16f, 0xFFFFFFFF, false);
+        t.setPadding(Ui.dp(this, 18), 0, 0, 0);
+        r.addView(t);
+        r.setOnClickListener(click);
+        return r;
+    }
+
+    private void openKeypad() {
+        try {
+            Intent i = new Intent(this, DialerActivity.class);
+            i.setAction(Intent.ACTION_DIAL);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Keypad nahi khul paya", Toast.LENGTH_SHORT).show();
+        }
+        sheetOpen = false;
+        moveTaskToBack(true);
+    }
+
+    private void recordingNote() {
+        sheetOpen = false;
+        render();
+        new AlertDialog.Builder(this)
+                .setTitle("Call recording")
+                .setMessage("Android 10 se third-party app call ki awaaz record nahi kar sakti - system dialer ke paas ye permission hai. Ye button jhooth nahi bolta, isliye recording yahan band hai.")
+                .setPositiveButton("Theek hai", null)
+                .show();
+    }
+
+    private void showParticipants() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            Call c = call();
+            sb.append(name(number())).append(" (aap)\n");
+            if (c != null && c.getChildren() != null) {
+                for (Call ch : c.getChildren()) {
+                    Uri u = ch.getDetails().getHandle();
+                    sb.append(name(u == null ? "" : u.getSchemeSpecificPart())).append('\n');
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Conference")
+                .setMessage(sb.toString().trim())
+                .setPositiveButton("Theek hai", null)
+                .show();
+    }
+}
