@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.mandu.phone'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.mandu.phone"
+        minSdk 26
+        targetSdk 33
+        def vc = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionCode vc
+        versionName "1.0." + vc
+    }
+
+    signingConfigs {
+        stable {
+            storeFile file("../keystore.jks")
+            storePassword System.getenv("KS_PASS") ?: "phonepass"
+            keyAlias "phone"
+            keyPassword System.getenv("KS_PASS") ?: "phonepass"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (file("../keystore.jks").exists()) {
+                signingConfig signingConfigs.stable
+            }
+        }
+        debug {
+            if (file("../keystore.jks").exists()) {
+                signingConfig signingConfigs.stable
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+}
