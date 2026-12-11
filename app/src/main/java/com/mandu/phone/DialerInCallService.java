@@ -152,9 +152,14 @@ public class DialerInCallService extends InCallService {
 
     @Override
     public void onCreate() {
+        try {
         super.onCreate();
         instance = this;
         makeChannel();
+    
+        } catch (Throwable t) {
+            android.util.Log.e("Phone", "incall create", t);
+        }
     }
 
     @Override
