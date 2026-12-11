@@ -112,6 +112,10 @@
             </intent-filter>
         </service>
 
+        <receiver
+            android:name=".CallActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".CallLoopService"
             android:exported="false" />
