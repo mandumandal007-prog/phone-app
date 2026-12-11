@@ -32,6 +32,7 @@ public class CallCardActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle saved) {
+        try {
         super.onCreate(saved);
         Ui.applyTheme(this);
         if (Build.VERSION.SDK_INT >= 27) {
@@ -42,6 +43,10 @@ public class CallCardActivity extends Activity {
                     | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
         build();
+    
+        } catch (Throwable t) {
+            android.util.Log.e("Phone", "card", t);
+        }
     }
 
     @Override
