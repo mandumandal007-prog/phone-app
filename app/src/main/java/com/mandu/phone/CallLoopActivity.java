@@ -63,6 +63,7 @@ public class CallLoopActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.applyTheme(this);
         Window w = getWindow();
         w.setStatusBarColor(Ui.BG);
         w.setNavigationBarColor(Ui.BG);
@@ -177,6 +178,34 @@ public class CallLoopActivity extends Activity {
         TextView warn = Ui.text(this, "Dhyan rakho: lagatar calls se operator ka number spam me ja sakta hai. Hold aur mute tabhi chalte hain jab Phone default phone app ho. Android kisi third-party app ko system ka in-call screen hatane nahi deta.", 12.5f, Ui.MUTED, false);
         warn.setPadding(Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 4), 0);
         col.addView(warn);
+
+        col.addView(sectionLabel("Theme"));
+        LinearLayout card5 = card();
+        TextView themeNote = Ui.text(this, "App bhar me lagu hota hai - ye screen bhi badal jayegi", 12.5f, Ui.MUTED, false);
+        card5.addView(themeNote);
+        LinearLayout seg2 = Ui.h(this);
+        LinearLayout.LayoutParams s2lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));
+        s2lp.topMargin = Ui.dp(this, 10);
+        seg2.setLayoutParams(s2lp);
+        int cur = Ui.themeMode(this);
+        String[] tnames = {"System", "Dark", "Light"};
+        for (int i = 0; i < 3; i++) {
+            final int mode = i;
+            boolean on = cur == i;
+            TextView chip = Ui.text(this, tnames[i], 14f, on ? Ui.INK : Ui.TEXT, true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setBackground(on ? Ui.round(this, Ui.SOFT, 12)
+                    : Ui.roundStroke(this, Ui.SURFACE, Ui.STROKE, 1f, 12));
+            chip.setOnClickListener(v -> {
+                p.edit().putInt("theme", mode).apply();
+                Ui.applyTheme(this);
+                recreate();
+            });
+            seg2.addView(chip, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
+        card5.addView(seg2);
+        col.addView(card5);
 
         root.addView(sv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
