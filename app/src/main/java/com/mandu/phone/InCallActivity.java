@@ -227,6 +227,7 @@ public class InCallActivity extends Activity {
         boolean holding = st == Call.STATE_HOLDING;
         String num = number();
         String newSig = st + "|" + num + "|" + DialerInCallService.isMuted() + "|"
+                + DialerInCallService.liveCallCount() + "|" + DialerInCallService.ringingNow() + "|"
                 + DialerInCallService.isSpeaker() + "|" + otherCalls() + "|" + sheetOpen
                 + "|" + conference() + "|" + name(num);
         if (newSig.equals(sig) && timerView != null) {
@@ -252,6 +253,35 @@ public class InCallActivity extends Activity {
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         col.setLayoutParams(clp);
+
+        // second call ringing while this call is up
+        if (DialerInCallService.ringingNow() && DialerInCallService.liveCallCount() > 1) {
+            LinearLayout card = Ui.v(this);
+            card.setBackground(Ui.roundStroke(this, Ui.SURFACE, Ui.STROKE, 1, 18));
+            card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+            LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp2.bottomMargin = Ui.dp(this, 10);
+            card.setLayoutParams(clp2);
+            TextView t1 = Ui.text(this, "Call aa rahi hai", 13f, Ui.MUTED, true);
+            card.addView(t1);
+            TextView t2 = Ui.text(this, secondNumber(), 19f, Ui.TEXT, false);
+            t2.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 2));
+            card.addView(t2);
+            TextView t3 = Ui.text(this, "Answer karne par ye call hold par chali jayegi", 12.5f, Ui.MUTED, false);
+            card.addView(t3);
+            LinearLayout btns = Ui.h(this);
+            btns.setPadding(0, Ui.dp(this, 10), 0, 0);
+            FrameLayout ans = Ui.circleButton(this, "phone", 54, Ui.OK, 0xFFFFFFFF, 24);
+            ans.setOnClickListener(v -> DialerInCallService.answerRinging());
+            FrameLayout dec = Ui.circleButton(this, "end", 54, Ui.END_RED, 0xFFFFFFFF, 24);
+            dec.setOnClickListener(v -> DialerInCallService.rejectRinging());
+            btns.addView(ans);
+            btns.addView(Ui.space(this, 14));
+            btns.addView(dec);
+            card.addView(btns);
+            col.addView(card, 0);
+        }
 
         // top bar
         LinearLayout top = Ui.h(this);
@@ -508,6 +538,20 @@ public class InCallActivity extends Activity {
             pulseRing.setScaleX(1f);
             pulseRing.setScaleY(1f);
         }
+    }
+
+    private String secondNumber() {
+        try {
+            Call c = DialerInCallService.ringingCall();
+            if (c != null && c.getDetails().getHandle() != null) {
+                String n = c.getDetails().getHandle().getSchemeSpecificPart();
+                if (n != null && !n.isEmpty()) {
+                    return name(n);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "Unknown";
     }
 
     private void openKeypad() {
