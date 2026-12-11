@@ -175,8 +175,8 @@ public class DialerInCallService extends InCallService {
             call.registerCallback(callback);
             boolean ringing = call.getDetails().getState() == Call.STATE_RINGING;
             boolean quiet = !ringing && CallLoopService.isRunning() && notifOnly();
-            if (ringing && bannerMode()) {
-                // heads-up banner only: the notification below carries Answer and Decline
+            if (ringing) {
+                // incoming calls are shown as a heads-up banner only, never a full-screen screen
             } else if (!quiet) {
                 openUi(ringing ? "ring" : "show");
             }
