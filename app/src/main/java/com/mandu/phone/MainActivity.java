@@ -80,7 +80,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Ui.applyTheme(this);
+        try {
+            Ui.applyTheme(this);
+        } catch (Throwable ignored) {
+        }
         Window w = getWindow();
         w.setStatusBarColor(Ui.BG);
         w.setNavigationBarColor(Ui.BG);
@@ -114,8 +117,12 @@ public class MainActivity extends Activity {
         drawer.setTranslationX(-drawerWidth());
 
         setContentView(root);
-        askPerms();
-        render();
+        try {
+            askPerms();
+            render();
+        } catch (Throwable t) {
+            showStartupError(t);
+        }
     }
 
     private int drawerWidth() {
@@ -126,8 +133,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        load();
-        render();
+        try {
+            load();
+            render();
+        } catch (Throwable t) {
+            showStartupError(t);
+        }
     }
 
     private void askPerms() {
@@ -629,6 +640,19 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- bottom bar ----------------
+
+    private void showStartupError(Throwable t) {
+        try {
+            android.widget.ScrollView sc = new android.widget.ScrollView(this);
+            TextView tv = Ui.text(this, "App khul gaya, par screen banane me dikkat aayi:\n\n"
+                    + t.getClass().getSimpleName() + ": " + t.getMessage()
+                    + "\n\nIska screenshot bhej do.", 13f, Ui.TEXT, false);
+            tv.setPadding(Ui.dp(this, 18), Ui.dp(this, 40), Ui.dp(this, 18), Ui.dp(this, 18));
+            sc.addView(tv);
+            setContentView(sc);
+        } catch (Throwable ignored) {
+        }
+    }
 
     private void buildBottomBar() {
         bottomBar.removeAllViews();
