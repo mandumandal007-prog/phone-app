@@ -34,6 +34,8 @@ public class CallLoopActivity extends Activity {
     private TextView toggle;
     private TextView roleStatus;
     private TextView roleBtn;
+    private TextView muteChip;
+    private TextView spkChip;
     private TextView modeA;
     private TextView modeB;
     private int timerMode = 2;
@@ -55,6 +57,19 @@ public class CallLoopActivity extends Activity {
                 }
                 if (roleBtn != null) {
                     roleBtn.setText(def ? "Default dialer hai" : "Set as default dialer");
+                }
+                if (muteChip != null) {
+                    boolean m = CallLoopService.liveMute;
+                    muteChip.setText(m ? "Unmute" : "Mute");
+                    muteChip.setTextColor(m ? 0xFFFFFFFF : Ui.TEXT);
+                    muteChip.setBackground(Ui.round(CallLoopActivity.this,
+                            m ? Ui.INK : Ui.SURFACE_ALT, 20));
+                }
+                if (spkChip != null) {
+                    boolean sp = CallLoopService.liveSpeaker;
+                    spkChip.setTextColor(sp ? 0xFFFFFFFF : Ui.TEXT);
+                    spkChip.setBackground(Ui.round(CallLoopActivity.this,
+                            sp ? Ui.INK : Ui.SURFACE_ALT, 20));
                 }
             }
             h.postDelayed(this, 800);
@@ -123,6 +138,19 @@ public class CallLoopActivity extends Activity {
         roleBtn.setOnClickListener(v -> askDialer());
         roleRow.addView(roleBtn);
         bar.addView(roleRow);
+
+        LinearLayout liveRow = Ui.h(this);
+        liveRow.setGravity(Gravity.CENTER_VERTICAL);
+        liveRow.setPadding(0, Ui.dp(this, 8), 0, 0);
+        muteChip = liveChip("Mute");
+        muteChip.setOnClickListener(v -> sendService(CallLoopService.ACTION_MUTE));
+        liveRow.addView(muteChip, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1f));
+        spkChip = liveChip("Speaker");
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1f);
+        slp.leftMargin = Ui.dp(this, 8);
+        spkChip.setOnClickListener(v -> sendService(CallLoopService.ACTION_SPEAKER));
+        liveRow.addView(spkChip, slp);
+        bar.addView(liveRow);
 
         root.addView(bar);
 
@@ -211,6 +239,23 @@ public class CallLoopActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         renderModes();
+    }
+
+    private TextView liveChip(String label) {
+        TextView t = Ui.text(this, label, 13f, Ui.TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(Ui.round(this, Ui.SURFACE_ALT, 20));
+        return t;
+    }
+
+    private void sendService(String action) {
+        try {
+            Intent i = new Intent(this, CallLoopService.class);
+            i.setAction(action);
+            startService(i);
+        } catch (Throwable t) {
+            Toast.makeText(this, "Control nahi chala", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private boolean isDefaultDialer() {
