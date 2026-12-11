@@ -302,6 +302,25 @@ public class InCallActivity extends Activity {
         TextView sim = Ui.caps(this, conference() ? "CONFERENCE" : "SIM 1");
         sim.setTextColor(Ui.MUTED);
         top.addView(sim);
+
+        if (CallLoopService.isRunning()) {
+            TextView stopLoop = Ui.text(this, "Loop band karo", 12f, 0xFFFF8A8A, false);
+            stopLoop.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+            stopLoop.setBackground(Ui.roundStroke(this, Ui.SURFACE, Ui.STROKE, 1, 20));
+            stopLoop.setOnClickListener(v -> {
+                try {
+                    Intent si = new Intent(this, CallLoopService.class);
+                    si.setAction(CallLoopService.ACTION_STOP);
+                    startService(si);
+                } catch (Throwable ignored) {
+                }
+                finish();
+            });
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            plp.leftMargin = Ui.dp(this, 10);
+            top.addView(stopLoop, plp);
+        }
         col.addView(top);
 
         // held strip (this call on hold)
