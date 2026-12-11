@@ -105,10 +105,15 @@ public class CallLoopService extends Service {
 
     @Override
     public void onCreate() {
+        try {
         super.onCreate();
         makeChannel();
         loadPrefs();
         watchPhoneState();
+    
+        } catch (Throwable t) {
+            android.util.Log.e("Phone", "loop service create", t);
+        }
     }
 
     @Override
