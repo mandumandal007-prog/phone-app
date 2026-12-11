@@ -87,7 +87,7 @@ public class SettingsActivity extends Activity {
         g2.addView(Ui.divider(this, 56));
         g2.addView(row("list", "Display options", displaySummary(), v -> editDisplay()));
         g2.addView(Ui.divider(this, 56));
-        g2.addView(row("phone", "Incoming call display", incomingSummary(), v -> editIncoming()));
+        g2.addView(row("phone", "Call aane par", incomingSummary(), v -> editIncoming()));
         g2.addView(Ui.divider(this, 56));
         g2.addView(row("in", "Incoming call gesture", "System dialer chahiye - swipe gesture system ka hissa hai", v -> needsSystem("Incoming call gesture")));
         g2.addView(Ui.divider(this, 56));
@@ -164,10 +164,11 @@ public class SettingsActivity extends Activity {
         boolean banner = p.getInt("incomingUi", 0) == 1;
         boolean blocked = fullScreenBlocked();
         if (banner) {
-            return "Notification banner";
+            return "Sirf notification - upar banner, Answer aur Decline ke saath";
         }
-        return blocked ? "Full screen - par Android ne full-screen intent band kar diya hai, isliye banner dikhega"
-                : "Full screen";
+        return blocked
+                ? "Full screen - par Android ne full-screen intent band kar diya hai, isliye banner dikhega"
+                : "Full screen - call aane par call screen khud khulti hai";
     }
 
     private boolean fullScreenBlocked() {
@@ -183,10 +184,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void editIncoming() {
-        String[] items = {"Full screen", "Notification banner"};
+        String[] items = {"Full screen", "Sirf notification"};
         int cur = p.getInt("incomingUi", 0);
         new AlertDialog.Builder(this)
-                .setTitle("Incoming call dikhane ka tareeka")
+                .setTitle("Call aane par kaisa dikhe")
                 .setSingleChoiceItems(items, cur, (d, which) -> {
                     p.edit().putInt("incomingUi", which).apply();
                     d.dismiss();
