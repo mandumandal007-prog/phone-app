@@ -87,6 +87,8 @@ public class SettingsActivity extends Activity {
         g2.addView(Ui.divider(this, 56));
         g2.addView(row("list", "Display options", displaySummary(), v -> editDisplay()));
         g2.addView(Ui.divider(this, 56));
+        g2.addView(row("phone", "Incoming call display", incomingSummary(), v -> editIncoming()));
+        g2.addView(Ui.divider(this, 56));
         g2.addView(row("in", "Incoming call gesture", "System dialer chahiye - swipe gesture system ka hissa hai", v -> needsSystem("Incoming call gesture")));
         g2.addView(Ui.divider(this, 56));
         g2.addView(row("chat", "Quick responses", quickSummary(), v -> editQuick()));
@@ -156,6 +158,45 @@ public class SettingsActivity extends Activity {
         r.addView(txt);
         r.setOnClickListener(click);
         return r;
+    }
+
+    private String incomingSummary() {
+        boolean banner = p.getInt("incomingUi", 0) == 1;
+        boolean blocked = fullScreenBlocked();
+        if (banner) {
+            return "Notification banner";
+        }
+        return blocked ? "Full screen - par Android ne full-screen intent band kar diya hai, isliye banner dikhega"
+                : "Full screen";
+    }
+
+    private boolean fullScreenBlocked() {
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                android.app.NotificationManager nm =
+                        (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                return nm != null && !nm.canUseFullScreenIntent();
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private void editIncoming() {
+        String[] items = {"Full screen", "Notification banner"};
+        int cur = p.getInt("incomingUi", 0);
+        new AlertDialog.Builder(this)
+                .setTitle("Incoming call dikhane ka tareeka")
+                .setSingleChoiceItems(items, cur, (d, which) -> {
+                    p.edit().putInt("incomingUi", which).apply();
+                    d.dismiss();
+                    build();
+                })
+                .setNegativeButton("Band karo", null)
+                .show();
+        if (fullScreenBlocked() && cur == 0) {
+            toast("Android ne full-screen intent band kar diya hai - banner hi chalega");
+        }
     }
 
     private void open(String action) {
